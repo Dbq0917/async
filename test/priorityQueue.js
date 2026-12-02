@@ -139,6 +139,49 @@ describe('priorityQueue', () => {
         }));
     });
 
+    it('ages waiting tasks and keeps strict order when aging is off', (done) => {
+        var call_order = [];
+
+        var aged = async.priorityQueue((task, callback) => {
+            call_order.push(task);
+            async.setImmediate(callback);
+        }, 1, {aging: {interval: 20, decay: 2}});
+
+        // The low-priority task is enqueued first and accumulates waiting time
+        // while the queue is paused; the high-priority tasks only arrive 80ms
+        // later, so aging must promote the old low-priority task ahead of them.
+        aged.pause();
+        aged.push('low', 10);
+        setTimeout(() => {
+            aged.push('high1', 5);
+            aged.push('high2', 5);
+        }, 80);
+        setTimeout(() => {
+            aged.resume();
+            aged.drain(() => {
+                // low: 10 - (100/20)*2 = 0, highs: 5 - (20/20)*2 = 3.
+                // high1 and high2 tie, so insertion order must be preserved.
+                expect(call_order).to.eql(['low', 'high1', 'high2']);
+
+                var strict = async.priorityQueue((task, callback) => {
+                    call_order.push(task);
+                    async.setImmediate(callback);
+                }, 1);
+
+                strict.push('low', 10);
+                strict.push('high1', 5);
+                strict.push('high2', 5);
+                strict.drain(() => {
+                    expect(call_order).to.eql([
+                        'low', 'high1', 'high2',
+                        'high1', 'high2', 'low'
+                    ]);
+                    done();
+                });
+            });
+        }, 100);
+    });
+
     it('pause in worker with concurrency', (done) => {
         var call_order = [];
         var q = async.priorityQueue((task, callback) => {
