@@ -557,6 +557,68 @@ describe('queue', function(){
         }, 40);
     });
 
+    it('close waits for queued and running tasks', (done) => {
+        var process = [];
+        var q = async.queue((task, callback) => {
+            process.push('process ' + task);
+            setTimeout(() => {
+                process.push('callback ' + task);
+                callback();
+            }, 10);
+        }, 1);
+
+        q.push([1, 2, 3]);
+        var closed = q.close();
+
+        expect(q.closed).to.equal(true);
+        expect(q.close()).to.equal(closed);
+        expect(() => q.push(4)).to.throw('Queue is closed');
+
+        closed.then(() => {
+            expect(process).to.eql([
+                'process 1', 'callback 1',
+                'process 2', 'callback 2',
+                'process 3', 'callback 3'
+            ]);
+            expect(q.idle()).to.equal(true);
+            done();
+        }).catch(done);
+    });
+
+    it('close resolves when the queue is already idle', (done) => {
+        var q = async.queue(() => {
+            throw new Error('Function should never be called');
+        }, 1);
+
+        var closed = q.close();
+        expect(q.closed).to.equal(true);
+        expect(q.close()).to.equal(closed);
+        expect(q.idle()).to.equal(true);
+
+        closed.then(done).catch(done);
+    });
+
+    it('close resumes a paused queue', (done) => {
+        var process = [];
+        var q = async.queue((task, callback) => {
+            process.push(task);
+            setTimeout(callback, 10);
+        }, 1);
+
+        q.pause();
+        q.push([1, 2, 3]);
+
+        var closed = q.close();
+        expect(q.paused).to.equal(false);
+        expect(q.close()).to.equal(closed);
+
+        closed.then(() => {
+            expect(process).to.eql([1, 2, 3]);
+            expect(q.idle()).to.equal(true);
+            done();
+        }).catch(done);
+    });
+
     it('events', (done) => {
         var calls = [];
         var q = async.queue((task, cb) => {
