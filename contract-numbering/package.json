@@ -1,0 +1,11 @@
+{
+    "name": "contract-numbering",
+    "version": "1.0.0",
+    "description": "Configurable, concurrency-safe contract numbering service with versioned rules, yearly reset/continuous modes and rate limiting",
+    "main": "index.js",
+    "scripts": {
+        "test": "node --test test/*.test.js"
+    },
+    "license": "UNLICENSED",
+    "private": true
+}
